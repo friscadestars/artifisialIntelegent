@@ -46,17 +46,16 @@ st.set_page_config(
 
 # ── Fungsi helper ─────────────────────────────────────────────────────────────
 
-@st.cache_data(show_spinner="📂 Memuat & memproses dataset…")
-def load_and_process(uploaded_bytes: bytes):
-    """Muat CSV, bersihkan, buat label, dan kembalikan df_clean beserta threshold."""
-    import io
-    df = pd.read_csv(io.BytesIO(uploaded_bytes), on_bad_lines="skip")
+@st.cache_data(show_spinner="📂 Memuat & memproses dataset lokal…")
+def load_and_process(file_path: str):
+    """Muat CSV dari path lokal, bersihkan, buat label, dan kembalikan df_clean beserta threshold."""
+    df = pd.read_csv(file_path, on_bad_lines="skip")
 
     required = {"gender", "masterCategory", "subCategory", "articleType",
                 "baseColour", "season", "usage", "year"}
     missing = required - set(df.columns)
     if missing:
-        st.error(f"Kolom tidak ditemukan: {missing}")
+        st.error(f"Kolom tidak ditemukan di dataset: {missing}")
         st.stop()
 
     df_clean = df.dropna(subset=["usage", "year", "baseColour", "season"]).copy()
@@ -142,12 +141,8 @@ def train_model(_df_clean):
 with st.sidebar:
     st.title("🏭 Overproduction\nRisk Classifier")
     st.markdown("---")
-
-    uploaded_file = st.file_uploader(
-        "📂 Upload Dataset (styles.csv)",
-        type=["csv"],
-        help="Upload file styles.csv dari Kaggle Fashion Product Styles.",
-    )
+    
+    st.success("✅ Dataset `styles.csv` dimuat secara otomatis.")
 
     st.markdown("---")
     st.markdown("### ℹ️ Tentang App")
@@ -163,33 +158,17 @@ with st.sidebar:
 st.title("🏭 Klasifikasi Risiko Overproduction")
 st.markdown("**Prediksi High-Risk / Low-Risk Overproduction menggunakan Random Forest**")
 
-if uploaded_file is None:
-    st.info("👈 Silakan upload file **styles.csv** melalui sidebar untuk memulai.")
-    st.markdown("""
-    ### 📋 Cara Penggunaan
-    1. Upload file `styles.csv` melalui sidebar kiri.
-    2. Aplikasi akan otomatis memproses data dan melatih model.
-    3. Jelajahi hasil EDA, evaluasi model, dan analisis bisnis melalui tab di atas.
-    4. Gunakan tab **Prediksi Baru** untuk memprediksi risiko produk baru.
+# ── Validasi Keberadaan File Lokal ────────────────────────────────────────────
+FILE_PATH = "styles.csv"
 
-    ### 📦 Kolom yang dibutuhkan dalam CSV
-    | Kolom | Deskripsi |
-    |---|---|
-    | `id` | ID produk |
-    | `gender` | Target gender |
-    | `masterCategory` | Kategori utama |
-    | `subCategory` | Sub-kategori |
-    | `articleType` | Tipe artikel |
-    | `baseColour` | Warna dasar |
-    | `season` | Musim |
-    | `year` | Tahun |
-    | `usage` | Penggunaan |
-    """)
+if not os.path.exists(FILE_PATH):
+    st.error(f"🚨 File **{FILE_PATH}** tidak ditemukan!")
+    st.warning("Pastikan kamu sudah meletakkan file `styles.csv` di dalam folder yang sama dengan file `app.py` ini.")
     st.stop()
 
 # ── Proses data & latih model ─────────────────────────────────────────────────
-raw_bytes = uploaded_file.read()
-df_clean, vol_threshold, niche_threshold = load_and_process(raw_bytes)
+# Menggunakan path file langsung, tidak lagi menggunakan bytes dari uploader
+df_clean, vol_threshold, niche_threshold = load_and_process(FILE_PATH)
 
 (rf_model, le_dict, ALL_FEATURES, FEATURE_COLS,
  X, y, X_test, y_test, y_pred, y_proba,
@@ -509,9 +488,9 @@ with tab_prediksi:
             season         = st.selectbox("Season",         options("season"))
             usage          = st.selectbox("Usage",          options("usage"))
             year           = st.number_input("Tahun Produksi", min_value=2010,
-                                              max_value=2030, value=2024, step=1)
+                                             max_value=2030, value=2024, step=1)
             exp_volume     = st.number_input("Estimasi Volume Produksi (unit)",
-                                              min_value=1, max_value=100000, value=500, step=100)
+                                             min_value=1, max_value=100000, value=500, step=100)
 
         submitted = st.form_submit_button("🔍 Prediksi Sekarang", use_container_width=True)
 
